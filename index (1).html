@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>B2B Quotation Agent</title>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+<style>
+/* Layout: ซ้าย = ฟอร์มสั่งงาน, ขวา = 5 ขั้นตอนของ Agent เรียงลงมา; ด้านล่าง = ฐานข้อมูลและกฎ */
+:root{
+  --bg:#f6f7f9; --surface:#ffffff; --fg:#1b2430; --muted:#5b6675; --line:#dde2e9;
+  --accent:#1f5fbf; --accent-soft:#e6eefb;
+  --ok:#14753f; --ok-soft:#e3f4ea; --warn:#9a5b00; --warn-soft:#fdf0d8; --bad:#b3261e; --bad-soft:#fbe7e5;
+  --font:"IBM Plex Sans Thai","Sarabun",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#11161d; --surface:#1a212b; --fg:#e6ebf2; --muted:#9aa6b6; --line:#2c3644;
+  --accent:#6ea2f0; --accent-soft:#1e2e48;
+  --ok:#5fd08e; --ok-soft:#173326; --warn:#f0b559; --warn-soft:#3a2c12; --bad:#f08a82; --bad-soft:#40201e; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11161d; --surface:#1a212b; --fg:#e6ebf2; --muted:#9aa6b6; --line:#2c3644;
+  --accent:#6ea2f0; --accent-soft:#1e2e48;
+  --ok:#5fd08e; --ok-soft:#173326; --warn:#f0b559; --warn-soft:#3a2c12; --bad:#f08a82; --bad-soft:#40201e; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.6;
+  padding-block:24px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto;display:flex;flex-direction:column;gap:28px}
+h1,h2,h3{margin:0;line-height:1.3;text-wrap:balance}
+h1{font-size:1.75rem;font-weight:600}
+h2{font-size:1.15rem;font-weight:600}
+h3{font-size:1rem;font-weight:600}
+p{margin:0}
+.sub{color:var(--muted);max-width:68ch}
+.mono{font-family:var(--mono);font-size:.88em}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.eyebrow{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+label{font-size:.85rem;color:var(--muted);display:block;margin-bottom:4px}
+select,input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
+select:focus-visible,input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 72px 32px;gap:8px;align-items:center}
+button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:8px 14px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover{filter:brightness(1.08)}
+button.ok{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600}
+button.bad{color:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.x{padding:6px 0;width:32px;color:var(--muted)}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{font-size:.8rem;padding:5px 10px}
+.steps{display:flex;flex-direction:column;gap:0;min-width:0}
+.step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;position:relative;padding-bottom:16px}
+.step:not(:last-child)::before{content:"";position:absolute;left:17px;top:36px;bottom:0;width:2px;background:var(--line)}
+.dot{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:.9rem;background:var(--accent-soft);color:var(--accent);border:2px solid var(--accent)}
+.dot.gate{background:var(--warn-soft);color:var(--warn);border-color:var(--warn)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.tag{display:inline-block;font-family:var(--mono);font-size:.72rem;padding:1px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);margin-left:6px;vertical-align:middle}
+.kv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 14px;font-size:.9rem}
+.kv dt{color:var(--muted)} .kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.chip{display:inline-block;padding:1px 10px;border-radius:99px;font-size:.8rem;font-weight:600}
+.chip.ok{background:var(--ok-soft);color:var(--ok)} .chip.warn{background:var(--warn-soft);color:var(--warn)} .chip.bad{background:var(--bad-soft);color:var(--bad)}
+.msg{font-size:.88rem;padding:6px 10px;border-radius:6px}
+.msg.bad{background:var(--bad-soft);color:var(--bad)} .msg.warn{background:var(--warn-soft);color:var(--warn)} .msg.ok{background:var(--ok-soft);color:var(--ok)}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)} .bar i.hot{background:var(--bad)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-size:.8rem}
+td.num,th.num{text-align:right}
+.quote{border:1px dashed var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.quote .head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.gate-actions{display:flex;gap:8px;flex-wrap:wrap}
+details{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 16px}
+summary{cursor:pointer;font-weight:600;padding:4px 0}
+details[open] summary{margin-bottom:8px}
+.rules td{white-space:normal}
+.foot{color:var(--muted);font-size:.85rem}
+.modal{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;
+  padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px))}
+.modalbar{max-width:794px;margin:0 auto 12px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.paper{max-width:794px;margin:0 auto}
+body.viewing{overflow:hidden}
+@media print{
+  body.viewing .wrap{display:none}
+  body.viewing{overflow:visible}
+  .modal{position:static;overflow:visible;padding:0}
+  .modalbar{display:none}
+  .qdoc{border:none}
+}
+.learnbar,.learn{background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:8px 12px;font-size:.88rem;font-weight:500}
+.qdoc{background:var(--surface);border:2px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.qhead{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.qtitle{font-size:1.35rem}
+.qmeta{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:.9rem}
+.qtot{display:grid;grid-template-columns:1fr auto;gap:4px 16px;justify-items:start;max-width:360px;margin-left:auto;width:100%}
+.qtot span:nth-child(even),.qtot b:nth-child(even){justify-self:end}
+.qnet{font-size:1.15rem}
+
+.hist{display:flex;flex-direction:column;gap:6px}
+.hitem{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:4px;background:var(--surface)}
+.hitem.sel{border-color:var(--accent);background:var(--accent-soft)}
+.hmain{flex:1;min-width:0;border:0;background:none;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:4px 6px}
+.hdoc{flex:none;padding:6px 10px;font-size:.85rem}
+.hitem .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hitem .s{grid-column:1 / -1;font-size:.82rem;color:var(--muted)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.btnrow button{flex:1 1 120px}
+</style>
+
+<style>[hidden]{display:none!important}body{margin:0}</style>
+</head>
+<body>
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:8px">
+    <span class="eyebrow">Workshop 1 · MCP Resource, Tool, Skill Rule, Human Approval</span>
+    <h1>ระบบออกใบเสนอราคาอัตโนมัติ (B2B Quotation Agent)</h1>
+    <p class="sub">เลือกลูกค้ากับสินค้า แล้วกดสร้างใบเสนอราคา ระบบจะทำงานตาม 5 ขั้นตอนของโจทย์ ข้อมูลทั้งหมดมาจากไฟล์ Master_Enterprise_ERP_CRM_MCP_Database2.xlsx เท่านั้น ไม่มีข้อมูลที่แต่งเพิ่ม</p>
+  </header>
+  <div class="learnbar">ข้อมูลจำลองเพื่อการเรียนรู้เท่านั้น ไม่มีการสั่งซื้อจริง และไม่ได้ส่งคำสั่งซื้อไปยังบริษัทใด</div>
+
+  <div class="main">
+    <section class="panel" aria-label="สั่งงาน Agent">
+      <h2>สั่งงาน Agent</h2>
+      <div>
+        <label for="cust">ลูกค้า</label>
+        <select id="cust"></select>
+      </div>
+      <div>
+        <label>สินค้าและจำนวน</label>
+        <div id="lines" style="display:flex;flex-direction:column;gap:8px"></div>
+        <button id="addLine" style="margin-top:8px;font-size:.85rem">+ เพิ่มสินค้า</button>
+      </div>
+      <div>
+        <label for="disc">ส่วนลด % (เว้นว่าง = ให้กฎคำนวณให้)</label>
+        <input id="disc" type="number" min="0" max="100" step="0.5" placeholder="เช่น 5">
+      </div>
+      <div class="btnrow"><button class="primary" id="run">สร้างใบเสนอราคา</button><button id="viewQuote">ดูใบเสนอราคา</button><button id="docBtn">ดูเอกสาร</button></div>
+      <div>
+        <div class="eyebrow" style="margin-bottom:6px">ตัวอย่างสถานการณ์</div>
+        <div class="presets" id="presets"></div>
+      </div>
+      <div>
+        <div class="eyebrow" style="margin-bottom:6px">ใบเสนอราคาที่สร้างไว้ (<span id="hCount">0</span>)</div>
+        <div class="hist" id="history"></div>
+        <button id="clearHist" style="margin-top:8px;font-size:.8rem">ล้างรายการทั้งหมด</button>
+      </div>
+    </section>
+
+    <section class="steps" id="steps" aria-live="polite"></section>
+  </div>
+
+  <section style="display:flex;flex-direction:column;gap:12px">
+    <h2>กฎของ Skill Rule (อ่านจากชีต Credit_Policy)</h2>
+    <div class="panel scroll">
+      <table class="rules">
+        <thead><tr><th>Tier</th><th class="num">ส่วนลดสูงสุด</th><th>เครดิตเทอม</th><th>เงื่อนไขพิเศษ</th><th>ระบบตรวจอย่างไร</th></tr></thead>
+        <tbody id="rulesBody"></tbody>
+      </table>
+    </div>
+    <p class="foot">กฎจากโจทย์ (ไม่ได้อยู่ในไฟล์ Excel): ซื้อรวมเกิน 100 ชิ้น ลด 5% แต่ไม่เกินเพดานของ tier · กฎที่ใช้กับทุก tier: ลูกค้าสถานะ Suspended ถูกบล็อก, ยอดค้างหลังออเดอร์เกินวงเงินถูกบล็อก, ส่วนลดที่ระบุเกินเพดานของ tier ถูกบล็อก, สินค้าไม่พอสต็อกขึ้นธงเตือนให้ผู้อนุมัติเห็น</p>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:10px">
+    <h2>ฐานข้อมูลจากไฟล์ Excel</h2>
+    <div id="dbview" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+
+  <section class="panel">
+    <h2>สมมติฐานและข้อจำกัด</h2>
+    <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px">
+      <li>กฎ "ซื้อรวมเกิน 100 ชิ้น ลด 5%" มาจากตัวอย่างในโจทย์ ไม่ได้อยู่ในไฟล์ Excel ส่วนเพดานส่วนลดของแต่ละ tier มาจากชีต Credit_Policy ถ้ากฎตามจำนวนให้ค่าสูงกว่าเพดาน ระบบใช้เพดาน (Bronze จึงไม่ได้ส่วนลด) พนักงานขายระบุส่วนลดเองได้ แต่เกินเพดานจะถูกบล็อก</li>
+      <li>ไม่คิด VAT เพราะไม่มีในไฟล์ ยอดทั้งหมดเป็นบาท (THB)</li>
+      <li>เช็คสต็อก "เรียลไทม์" ใช้ค่าในชีต Inventory_ERP ณ ตอนอ่านไฟล์ และการตรวจวงเงินใช้ยอดค้างปัจจุบัน + ยอดสุทธิของใบเสนอราคา เทียบกับวงเงิน (วิธีตรวจนี้ผู้ทำกำหนดเอง)</li>
+      <li>การแจ้งเตือน Sales Manager และปุ่มอนุมัติเป็นการจำลองในหน้านี้ ยังไม่ได้เชื่อมอีเมลหรือระบบจริง</li>
+      <li>ข้อมูลในไฟล์ที่ขัดกันเอง: CUST-104 เป็น Bronze (ห้ามเครดิต) แต่มีวงเงิน 200,000 บาท, และยอดค้างของลูกค้าบางรายไม่ตรงกับประวัติออเดอร์</li>
+    </ul>
+  </section>
+</div>
+
+<div class="modal" id="docModal" hidden role="dialog" aria-modal="true" aria-label="เอกสารใบเสนอราคา">
+  <div class="modalbar"><b>เอกสารใบเสนอราคา</b><span class="foot">กดพิมพ์แล้วเลือก "Save as PDF" ที่ปลายทางเพื่อบันทึกเป็นไฟล์ PDF</span><span style="display:flex;gap:8px"><button id="printBtn" class="primary">พิมพ์ / บันทึกเป็น PDF</button><button id="docClose">ปิด</button></span></div>
+  <div class="paper" id="docPaper"></div>
+</div>
+<script>
+const DB = {"customers": [{"customer_id": "CUST-101", "company_name": "บริษัท สยามโลจิสติกส์ โซลูชั่นส์ จำกัด", "industry": "Logistics", "contact_person": "คุณสมชาย วงศ์สวัสดิ์", "tier": "Gold", "credit_limit_thb": 1500000.0, "outstanding_balance_thb": 250000.0, "status": "Active"}, {"customer_id": "CUST-102", "company_name": "ห้างหุ้นส่วนจำกัด บางกอกรีเทล มาร์ท", "industry": "Retail", "contact_person": "คุณวิไลลักษณ์ เจริญพร", "tier": "Silver", "credit_limit_thb": 500000.0, "outstanding_balance_thb": 480000.0, "status": "Warning (Near Limit)"}, {"customer_id": "CUST-103", "company_name": "บริษัท ไทยอินโนเวทีฟ เฮลท์แคร์ จำกัด", "industry": "Healthcare", "contact_person": "นพ.ธนินท์ พงษ์ศิริ", "tier": "Platinum", "credit_limit_thb": 5000000.0, "outstanding_balance_thb": 1200000.0, "status": "Active"}, {"customer_id": "CUST-104", "company_name": "โรงสีข้าวเพิ่มพูนพานิชย์", "industry": "Agriculture", "contact_person": "คุณประสิทธิ์ อุดมผล", "tier": "Bronze", "credit_limit_thb": 200000.0, "outstanding_balance_thb": 0.0, "status": "Active"}, {"customer_id": "CUST-105", "company_name": "บริษัท ฟิวเจอร์เทค สตูดิโอ จำกัด", "industry": "IT & Software", "contact_person": "คุณศิริพร สุขเกษม", "tier": "Silver", "credit_limit_thb": 600000.0, "outstanding_balance_thb": 650000.0, "status": "Suspended (Exceeded)"}, {"customer_id": "CUST-106", "company_name": "หจก. รวยรุ่งเรือง", "industry": "Agriculture", "contact_person": "คุณนพดล ลีลารุ่งเรือง", "tier": "Gold", "credit_limit_thb": 2550000.0, "outstanding_balance_thb": 250000.0, "status": "Active"}], "inventory": [{"sku_id": "SKU-SRV-01", "product_name": "Enterprise AI Server Rack X-200", "category": "Hardware", "unit_price_thb": 380000.0, "stock_qty": 8.0, "reorder_point": 3.0, "lead_time_days": 14.0}, {"sku_id": "SKU-IOT-05", "product_name": "Industrial IoT Sensor Gateway Pro", "category": "IoT & Sensors", "unit_price_thb": 12500.0, "stock_qty": 45.0, "reorder_point": 15.0, "lead_time_days": 7.0}, {"sku_id": "SKU-SFT-10", "product_name": "Warehouse Flow AI License (Annual)", "category": "Software", "unit_price_thb": 85000.0, "stock_qty": 999.0, "reorder_point": 0.0, "lead_time_days": 1.0}, {"sku_id": "SKU-RBT-02", "product_name": "Autonomous Mobile Robot AGV-500", "category": "Robotics", "unit_price_thb": 540000.0, "stock_qty": 2.0, "reorder_point": 2.0, "lead_time_days": 30.0}, {"sku_id": "SKU-SEC-08", "product_name": "Edge AI Security Camera 4K (Thermal)", "category": "Hardware", "unit_price_thb": 24900.0, "stock_qty": 0.0, "reorder_point": 10.0, "lead_time_days": 21.0}], "orders": [{"order_id": "ORD-2026-0891", "customer_id": "CUST-101", "sku_id": "SKU-IOT-05", "qty": 10.0, "total_amount_thb": 125000.0, "order_date": "2026-08-15", "fulfillment_status": "Delivered"}, {"order_id": "ORD-2026-0912", "customer_id": "CUST-103", "sku_id": "SKU-SRV-01", "qty": 2.0, "total_amount_thb": 760000.0, "order_date": "2026-09-02", "fulfillment_status": "Delivered"}, {"order_id": "ORD-2026-0944", "customer_id": "CUST-102", "sku_id": "SKU-SFT-10", "qty": 1.0, "total_amount_thb": 85000.0, "order_date": "2026-09-18", "fulfillment_status": "Delivered"}, {"order_id": "ORD-2026-0980", "customer_id": "CUST-101", "sku_id": "SKU-RBT-02", "qty": 1.0, "total_amount_thb": 540000.0, "order_date": "2026-09-28", "fulfillment_status": "Processing"}], "policy": [{"tier": "Platinum", "max_discount_pct": 0.15, "credit_term_days": "60 Days", "special_condition": "Unlimited orders under credit limit"}, {"tier": "Gold", "max_discount_pct": 0.1, "credit_term_days": "45 Days", "special_condition": "Requires VP approval if discount > 10%"}, {"tier": "Silver", "max_discount_pct": 0.05, "credit_term_days": "30 Days", "special_condition": "Requires Sales Manager approval if balance > 80%"}, {"tier": "Bronze", "max_discount_pct": 0.0, "credit_term_days": "Cash On Delivery", "special_condition": "No credit term allowed"}]};
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n).toLocaleString('en-US',{maximumFractionDigits:2});
+const pct = x => (Math.round(x*1000)/10)+'%';
+const PRESETS = [
+  {name:'Platinum ผ่านปกติ', c:'CUST-103', l:[['SKU-SRV-01',2]]},
+  {name:'Gold สต็อกไม่พอ', c:'CUST-101', l:[['SKU-SEC-08',3],['SKU-IOT-05',10]]},
+  {name:'Silver ใกล้เต็มวงเงิน', c:'CUST-102', l:[['SKU-IOT-05',5]]},
+  {name:'ซื้อเกิน 100 ชิ้น', c:'CUST-103', l:[['SKU-IOT-05',101]]},
+  {name:'Suspended', c:'CUST-105', l:[['SKU-SFT-10',1]]}
+];
+let lines = [['SKU-SRV-01',2]];
+let draft = null;
+let drafts = [];
+const KEY='quotation-agent-drafts-v1';
+function loadDrafts(){ try{ const x=JSON.parse(localStorage.getItem(KEY)||'[]'); return Array.isArray(x)?x:[]; }catch(e){ return []; } }
+function saveDrafts(){ try{ localStorage.setItem(KEY,JSON.stringify(drafts)); }catch(e){} }
+
+/* ---------- ส่วนฟอร์ม ---------- */
+$('cust').innerHTML = DB.customers.map(c=>`<option value="${c.customer_id}">${c.customer_id} · ${c.company_name}</option>`).join('');
+$('cust').value = 'CUST-103';
+function drawLines(){
+  $('lines').innerHTML = lines.map((l,i)=>`<div class="line">
+    <select data-i="${i}" class="sku" aria-label="สินค้า">${DB.inventory.map(s=>`<option value="${s.sku_id}" ${s.sku_id===l[0]?'selected':''}>${s.sku_id} · ${s.product_name}</option>`).join('')}</select>
+    <input data-i="${i}" class="qty" type="number" min="1" step="1" value="${l[1]}" aria-label="จำนวน">
+    <button class="x" data-i="${i}" aria-label="ลบรายการ" ${lines.length<2?'disabled':''}>✕</button></div>`).join('');
+  document.querySelectorAll('.sku').forEach(e=>e.onchange=()=>{lines[e.dataset.i][0]=e.value});
+  document.querySelectorAll('.qty').forEach(e=>e.oninput=()=>{lines[e.dataset.i][1]=Math.max(1,parseInt(e.value)||1)});
+  document.querySelectorAll('.x').forEach(e=>e.onclick=()=>{lines.splice(e.dataset.i,1);drawLines()});
+}
+$('addLine').onclick=()=>{lines.push([DB.inventory[0].sku_id,1]);drawLines()};
+$('presets').innerHTML = PRESETS.map((p,i)=>`<button data-p="${i}">${p.name}</button>`).join('');
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{
+  const p=PRESETS[b.dataset.p]; $('cust').value=p.c; lines=p.l.map(x=>[...x]); $('disc').value=''; drawLines(); run();
+});
+
+/* ---------- STEP 02: MCP Resource (อ่านอย่างเดียว) ---------- */
+function resourceCustomer(id){
+  const c = DB.customers.find(x=>x.customer_id===id);
+  return {...c, used: c.outstanding_balance_thb/c.credit_limit_thb,
+    history: DB.orders.filter(o=>o.customer_id===id)};
+}
+/* ---------- STEP 03: MCP Tool ---------- */
+function toolCheckStock(sku,qty){
+  const s = DB.inventory.find(x=>x.sku_id===sku);
+  return {...s, qty, ok: s.stock_qty>=qty, shortfall: Math.max(0,qty-s.stock_qty), after: s.stock_qty-qty};
+}
+/* ---------- STEP 04: Skill Rule (deterministic) ---------- */
+function skillCalculate(c, items, reqPct){
+  const pol = DB.policy.find(p=>p.tier===c.tier);
+  const cap = pol.max_discount_pct;
+  const totalQty = items.reduce((a,l)=>a+l.qty,0);
+  const volPct = totalQty>100 ? 0.05 : 0;   // กฎจากโจทย์ ไม่ได้อยู่ในไฟล์ Excel
+  const disc = reqPct===null ? Math.min(volPct,cap) : reqPct;
+  const blocks=[], flags=[];
+  if(disc>cap+1e-9) blocks.push(`ส่วนลด ${pct(disc)} เกินเพดานของ tier ${c.tier} (${pct(cap)})`);
+  if(String(c.status).startsWith('Suspended')) blocks.push(`ลูกค้าสถานะ ${c.status}`);
+  const subtotal = items.reduce((a,l)=>a+l.unit_price_thb*l.qty,0);
+  const discAmt = Math.round(subtotal*disc*100)/100;
+  const net = subtotal-discAmt;
+  const projected = c.outstanding_balance_thb+net;
+  if(projected>c.credit_limit_thb) blocks.push(`ยอดค้างหลังออเดอร์ ${fmt(projected)} เกินวงเงิน ${fmt(c.credit_limit_thb)}`);
+  if(c.tier==='Gold' && disc>0.10) flags.push('ต้องให้ VP อนุมัติ (Gold ส่วนลดเกิน 10%)');
+  if(c.tier==='Silver' && c.used>0.80) flags.push(`ต้องให้ Sales Manager อนุมัติ (Silver ยอดค้าง ${pct(c.used)} เกิน 80%)`);
+  if(c.tier==='Bronze') flags.push('Bronze: ชำระแบบ Cash On Delivery เท่านั้น ห้ามให้เครดิตเทอม');
+  items.forEach(l=>{ if(!l.ok) flags.push(`${l.sku_id} สต็อกไม่พอ ขาด ${l.shortfall} ชิ้น (lead time ${l.lead_time_days} วัน)`);
+                     else if(l.after<=l.reorder_point && l.reorder_point>0) flags.push(`${l.sku_id} หลังออเดอร์สต็อกเหลือ ${l.after} ถึงจุดสั่งซื้อซ้ำ (${l.reorder_point})`)});
+  return {pol,cap,disc,totalQty,volPct,subtotal,discAmt,net,projected,blocks,flags};
+}
+
+/* ---------- แสดงผล 5 ขั้นตอน ---------- */
+function step(n,title,tag,body,gate){
+  return `<div class="step"><div class="dot ${gate?'gate':''}">${n}</div><div class="card"><h3>${title}<span class="tag">${tag}</span></h3>${body}</div></div>`;
+}
+function run(){
+  const reqRaw = $('disc').value.trim();
+  const reqPct = reqRaw===''?null:Math.max(0,parseFloat(reqRaw))/100;
+  const c = resourceCustomer($('cust').value);
+  const items = lines.map(l=>toolCheckStock(l[0],l[1]));
+  const k = skillCalculate(c,items,reqPct);
+  const status = k.blocks.length ? 'BLOCKED' : 'PENDING_APPROVAL';
+  draft = {id:'QT-DRAFT-'+String(drafts.length+1).padStart(3,'0'), status, c, items, k, approval:null, checkedAt:new Date().toLocaleTimeString('th-TH'), notifiedAt:new Date().toLocaleTimeString('th-TH')};
+  drafts.push(draft);
+  paint(); drawHistory();
+}
+function chipFor(s){return s==='APPROVED'?'ok':s==='PENDING_APPROVAL'?'warn':'bad'}
+const LABEL={APPROVED:'อนุมัติแล้ว',PENDING_APPROVAL:'รอ Sales Manager อนุมัติ',BLOCKED:'ถูกบล็อก ส่งต่อไม่ได้',REJECTED:'ไม่อนุมัติ'};
+function paint(){
+  if(!draft){ $('steps').innerHTML='<div class="card" style="color:var(--muted)">เลือกลูกค้ากับสินค้า แล้วกด "สร้างใบเสนอราคา" เพื่อเริ่ม</div>'; return; }
+  const {c,items,k}=draft;
+  const names=c.company_name;
+  const s1 = step(1,'Start · รับคำสั่ง','Host',`<p>พนักงานขายสั่ง: "เตรียมใบเสนอราคาสำหรับ <b>${names}</b>"</p>
+    <p class="foot">${items.map(l=>`${l.sku_id} × ${l.qty}`).join(', ')}</p>`);
+  const s2 = step(2,'ดึงข้อมูลลูกค้าและเครดิต','MCP Resource · CRM · read-only',`
+    <dl class="kv"><dt>ลูกค้า</dt><dd>${c.customer_id} · ${names}</dd>
+    <dt>Tier / สถานะ</dt><dd>${c.tier} · ${c.status}</dd>
+    <dt>วงเงิน</dt><dd class="mono">${fmt(c.credit_limit_thb)} บาท</dd>
+    <dt>ยอดค้าง</dt><dd class="mono">${fmt(c.outstanding_balance_thb)} บาท (ใช้ไป ${pct(c.used)})</dd>
+    <dt>วงเงินคงเหลือ</dt><dd class="mono">${fmt(c.credit_limit_thb-c.outstanding_balance_thb)} บาท</dd>
+    <dt>ออเดอร์ในประวัติ</dt><dd>${c.history.length?c.history.map(o=>`${o.order_id} (${fmt(o.total_amount_thb)} · ${o.fulfillment_status})`).join('<br>'):'ไม่มีในไฟล์'}</dd></dl>
+    <div class="bar" role="img" aria-label="ใช้วงเงิน ${pct(c.used)}"><i class="${c.used>0.8?'hot':''}" style="width:${Math.min(100,c.used*100)}%"></i></div>`);
+  const s3 = step(3,'ตรวจสต็อกสินค้า','MCP Tool · ERP',`<p class="foot">เช็คเมื่อ ${draft.checkedAt} จากชีต Inventory_ERP (จำลองเรียลไทม์)</p><div class="scroll"><table><thead><tr><th>SKU</th><th>สินค้า</th><th class="num">ต้องการ</th><th class="num">สต็อก</th><th class="num">Lead time</th><th>ผล</th></tr></thead><tbody>
+    ${items.map(l=>`<tr><td class="mono">${l.sku_id}</td><td>${l.product_name}</td><td class="num">${l.qty}</td><td class="num">${l.stock_qty}</td><td class="num">${l.lead_time_days} วัน</td>
+    <td><span class="chip ${l.ok?'ok':'bad'}">${l.ok?'พร้อมส่ง':'ไม่พอ ขาด '+l.shortfall}</span></td></tr>`).join('')}</tbody></table></div>`);
+  const s4 = step(4,'คำนวณตามกฎ','Skill Rule · deterministic',`
+    <dl class="kv"><dt>ราคารวม</dt><dd class="mono">${fmt(k.subtotal)} บาท</dd>
+    <dt>กฎตามจำนวน</dt><dd>รวม ${k.totalQty} ชิ้น → ${k.totalQty>100?'เกิน 100 ชิ้น ลด 5%':'ไม่เกิน 100 ชิ้น ไม่ลด'}${k.volPct>k.cap?` (จำกัดด้วยเพดาน ${c.tier} ${pct(k.cap)})`:''}</dd>
+    <dt>ส่วนลดที่ใช้</dt><dd class="mono">${pct(k.disc)} (เพดาน ${c.tier} ${pct(k.cap)}) = −${fmt(k.discAmt)} บาท</dd>
+    <dt>ยอดสุทธิ</dt><dd class="mono"><b>${fmt(k.net)} บาท</b></dd>
+    <dt>เครดิตเทอม</dt><dd>${k.pol.credit_term_days}</dd>
+    <dt>ค้างหลังออเดอร์</dt><dd class="mono">${fmt(k.projected)} / ${fmt(c.credit_limit_thb)} บาท</dd></dl>
+    ${k.blocks.map(b=>`<div class="msg bad">บล็อก: ${b}</div>`).join('')}
+    ${k.flags.map(f=>`<div class="msg warn">ผู้อนุมัติต้องดู: ${f}</div>`).join('')}
+    ${!k.blocks.length&&!k.flags.length?'<div class="msg ok">ผ่านทุกกฎ ไม่มีข้อควรระวัง</div>':''}`);
+  const quote = quoteDoc(draft);
+  let gateBody;
+  if(draft.status==='BLOCKED'){
+    gateBody = `<div class="msg bad">${LABEL.BLOCKED} ต้องแก้ปัญหาตามข้อบล็อกด้านบนก่อน</div>${quote}`;
+  } else if(draft.status==='PENDING_APPROVAL'){
+    gateBody = `<div class="msg warn"><b>แจ้งเตือนถึง Sales Manager (จำลอง เวลา ${draft.notifiedAt})</b><br>ใบเสนอราคา ${draft.id} · ${draft.c.company_name} · สุทธิ ${fmt(draft.k.net)} บาท รอตรวจสอบและกด Approve ยังไม่ส่งถึงลูกค้า${draft.k.flags.length?'<br>ข้อควรดู: '+draft.k.flags.join('; '):''}</div>${quote}
+      <div class="gate-actions"><button class="ok" id="appr">Approve</button><button class="bad" id="rej">Reject</button></div>`;
+  } else {
+    gateBody = `<div class="msg ${draft.status==='APPROVED'?'ok':'bad'}">${LABEL[draft.status]} โดย ${draft.approval.by} เมื่อ ${draft.approval.at}${draft.status==='APPROVED'?' · สร้างใบเสนอราคาเรียบร้อย (จำลอง ไม่ได้ส่งให้ใคร)':''}</div>${quote}`;
+  }
+  const s5 = step(5,'Human Gate · รออนุมัติ','Confirmation Gate',gateBody,true);
+  $('steps').innerHTML = s1+s2+s3+s4+s5;
+  const a=$('appr'), r=$('rej');
+  document.querySelectorAll('.viewdoc').forEach(b=>b.onclick=openDoc);
+  document.querySelectorAll('.printdoc').forEach(b=>b.onclick=()=>{openDoc(); setTimeout(()=>window.print(),150);});
+  if(a) a.onclick=()=>decide('APPROVED');
+  if(r) r.onclick=()=>decide('REJECTED');
+}
+
+function quoteDoc(d,id='quoteBox'){
+  const {c,items,k}=d;
+  const today=new Date().toLocaleDateString('th-TH');
+  const st={PENDING_APPROVAL:['warn','ฉบับร่าง · รอ Sales Manager อนุมัติ'],APPROVED:['ok','อนุมัติแล้ว'],REJECTED:['bad','ไม่อนุมัติ'],BLOCKED:['bad','ถูกบล็อก · ออกเอกสารไม่ได้']}[d.status];
+  const ap = d.approval ? `${d.status==='APPROVED'?'อนุมัติโดย':'ไม่อนุมัติโดย'} ${d.approval.by} (จำลอง) เมื่อ ${d.approval.at}` : 'ยังไม่มีผู้อนุมัติ';
+  return `<div class="qdoc" id="${id}">
+    <div class="learn">ข้อมูลจำลองเพื่อการเรียนรู้เท่านั้น ไม่มีการสั่งซื้อจริง และไม่ได้ส่งคำสั่งซื้อหรือเอกสารนี้ไปยังบริษัทใด</div>
+    <div class="qhead"><h3 class="qtitle">ใบเสนอราคา / QUOTATION</h3><span class="chip ${st[0]}">${st[1]}</span></div>
+    <div class="qmeta"><span class="mono">${d.id}</span><span>วันที่ ${today}</span></div>
+    ${id==='quoteBox'?'<div class="btnrow" style="max-width:360px"><button class="viewdoc">ดูเอกสารเต็มหน้า</button><button class="printdoc primary">พิมพ์ / PDF</button></div>':''}
+    <dl class="kv"><dt>ลูกค้า</dt><dd>${c.company_name} (${c.customer_id})</dd>
+      <dt>ผู้ติดต่อ</dt><dd>${c.contact_person}</dd>
+      <dt>Tier</dt><dd>${c.tier}</dd>
+      <dt>เงื่อนไขชำระเงิน</dt><dd>${k.pol.credit_term_days}</dd></dl>
+    <div class="scroll"><table><thead><tr><th>สินค้า</th><th class="num">จำนวน</th><th class="num">ราคา/หน่วย</th><th class="num">รวม</th></tr></thead><tbody>
+    ${items.map(l=>`<tr><td>${l.product_name}<br><span class="foot mono">${l.sku_id}</span></td><td class="num">${l.qty}</td><td class="num">${fmt(l.unit_price_thb)}</td><td class="num">${fmt(l.unit_price_thb*l.qty)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="qtot"><span>รวมก่อนลด</span><span class="mono">${fmt(k.subtotal)} บาท</span>
+      <span>ส่วนลด ${pct(k.disc)}</span><span class="mono">−${fmt(k.discAmt)} บาท</span>
+      <b>ยอดสุทธิ</b><b class="mono qnet">${fmt(k.net)} บาท</b></div>
+    <p class="foot">ยอดนี้ไม่รวม VAT เพราะไม่มีข้อมูลภาษีในไฟล์ฐานข้อมูล</p>
+    ${d.items.some(l=>!l.ok)?`<div class="msg warn">มีสินค้าไม่พอสต็อก: ${d.items.filter(l=>!l.ok).map(l=>`${l.sku_id} ขาด ${l.shortfall} (lead time ${l.lead_time_days} วัน)`).join(', ')}</div>`:''}
+    <p class="foot">ผู้อนุมัติ: ${ap}</p>
+    <p class="foot">เอกสาร Workshop · ไม่ใช่การยืนยันสินค้าพร้อมส่ง</p>
+  </div>`;
+}
+function decide(s){
+  draft.status=s; draft.approval={by:'Sales Manager',at:new Date().toLocaleString('th-TH')}; paint(); drawHistory(); scrollToQuote();
+}
+$('run').onclick=run;
+function openDoc(){
+  if(!draft) return;
+  $('docPaper').innerHTML=quoteDoc(draft,'quoteBoxModal');
+  $('docModal').hidden=false; document.body.classList.add('viewing'); $('docClose').focus();
+}
+function closeDoc(){ $('docModal').hidden=true; document.body.classList.remove('viewing'); }
+$('docClose').onclick=closeDoc;
+$('printBtn').onclick=()=>window.print();
+document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !$('docModal').hidden) closeDoc(); });
+function scrollToQuote(){
+  const q=$('quoteBox'); if(!q) return;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  q.scrollIntoView({behavior:calm?'auto':'smooth',block:'center'});
+}
+$('viewQuote').onclick=scrollToQuote;
+$('docBtn').onclick=openDoc;
+$('clearHist').onclick=()=>{ drafts=[]; draft=null; paint(); drawHistory(); };
+const STLABEL={PENDING_APPROVAL:'รออนุมัติ',APPROVED:'อนุมัติแล้ว',BLOCKED:'ถูกบล็อก',REJECTED:'ไม่อนุมัติ'};
+function drawHistory(){
+  saveDrafts();
+  $('hCount').textContent = drafts.length;
+  $('viewQuote').disabled = !draft; $('docBtn').disabled = !draft;
+  $('history').innerHTML = drafts.length ? drafts.map((d,i)=>({d,i})).reverse().map(({d,i})=>`<div class="hitem ${d===draft?'sel':''}">
+    <button class="hmain" data-h="${i}">
+      <span class="t"><b class="mono">${d.id}</b> · ${d.c.company_name}</span>
+      <span class="chip ${chipFor(d.status)}">${STLABEL[d.status]}</span>
+      <span class="s">สุทธิ ${fmt(d.k.net)} บาท · ${d.items.length} รายการ</span></button>
+    <button class="hdoc" data-d="${i}">เอกสาร</button></div>`).join('')
+    : '<p class="foot">ยังไม่มี กด "สร้างใบเสนอราคา" เพื่อเริ่ม</p>';
+  document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{ draft=drafts[b.dataset.d]; paint(); drawHistory(); openDoc(); });
+  document.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{
+    draft=drafts[b.dataset.h]; paint(); drawHistory(); scrollToQuote();
+  });
+}
+
+/* ---------- ตารางกฎ + ฐานข้อมูล ---------- */
+const HOW = {Platinum:'ไม่มีข้อจำกัดเพิ่ม ตรวจแค่ไม่เกินวงเงิน', Gold:'ถ้าส่วนลดที่ระบุ > 10% ติดธง VP (แต่เกินเพดานจึงถูกบล็อกก่อน)',
+  Silver:'ถ้ายอดค้างปัจจุบัน > 80% ของวงเงิน ติดธง Sales Manager', Bronze:'ขึ้นธง: ต้องชำระ COD'};
+$('rulesBody').innerHTML = DB.policy.map(p=>`<tr><td><b>${p.tier}</b></td><td class="num">${pct(p.max_discount_pct)}</td><td>${p.credit_term_days}</td><td>${p.special_condition}</td><td>${HOW[p.tier]}</td></tr>`).join('');
+const SHEETS=[['Customers_CRM','customers'],['Inventory_ERP','inventory'],['Orders_History','orders'],['Credit_Policy','policy']];
+$('dbview').innerHTML = SHEETS.map(([t,k])=>{
+  const rows=DB[k], cols=Object.keys(rows[0]);
+  return `<details><summary>${t} <span class="foot">(${rows.length} แถว)</span></summary><div class="scroll"><table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>
+  ${rows.map(r=>`<tr>${cols.map(c=>`<td class="${typeof r[c]==='number'?'num':''}">${typeof r[c]==='number'?fmt(r[c]):r[c]}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+}).join('');
+
+drawLines();
+drafts = loadDrafts();
+if(drafts.length){ draft = drafts[drafts.length-1]; paint(); drawHistory(); } else { run(); }
+</script>
+
+</body>
+</html>
